@@ -1,0 +1,6 @@
+numpy
+pytest
+matplotlib
+# fpylll is needed for Week 4 lattice attack experiments.
+# It is easiest to install on Linux/WSL or Google Colab (not native Windows).
+# fpylll

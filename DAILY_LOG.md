@@ -1,0 +1,60 @@
+﻿# Daily Log
+
+## How to use this log
+After each session, record:
+- **What we did**
+- **What I understood**
+- **What's unclear**
+- **Where AI helped**
+
+---
+
+## Day 1
+- **Date:** 2026-12-12
+- **What we did:**
+  - Set the 4-week plan (20 hrs/week, Windows, VS Code). Created repo skeleton `ml-kem-from-scratch/` (no crypto logic, just structure).
+  - Learned modular arithmetic (mod q, usual remainder, centered representation mod 17).
+  - Built `src/math/mod.py` (`mod`, `centered`) and `tests/test_mod.py`.
+  - Learned vectors mod q: component-wise add, scalar multiply, dot product.
+  - Built `src/math/vec.py` (`vec_add`, `scalar_mul`, `dot`) and `tests/test_vec.py`.
+  - Learned matrix-vector multiply (A*s as row dot products).
+  - Added `mat_vec_mul` and a test.
+  - Learned the textbook LWE idea: `b = A*s + e (mod q)` (public key (A,b), secret s, small noise e).
+  - Built `src/lwe/textbook_lwe.py` (keygen, encrypt_bit, decrypt_bit) and `tests/test_textbook_lwe.py`.
+  - Did a noise/correctness example showing decryption fails when noise is too big.
+- **What I understood:**
+  - `x mod q` is the remainder after dividing x by q; result is in `0 <= r <= q-1`.
+  - Centered representation maps upper-half values to negatives so "small noise" looks small (e.g. 14 mod 17 -> -3).
+  - Dot product multiplies matching positions and sums to one number; vec_add keeps components as a list.
+  - In LWE, `A*s` is mixable but solvable without noise; adding small noise `e` makes `s` hard to recover while still allowing decryption.
+  - Decryption gives `p = e*r + bit*(q//2) mod q`; small noise keeps p near 0 or q/2.
+- **What's unclear:**
+  - The encrypt/decrypt formulas feel tricky to remember (especially A^T*r / dimensions and why cancellation works). Need more practice.
+  - Why decrypt returned the wrong bit when noise was too big (need to restate clearly).
+- **Where AI helped:**
+  - Explained concepts with small mod-17 examples.
+  - Checked my hand calculations and corrected mistakes (centered rep, dot product, noise/correctness).
+  - Wrote repo scaffold and small helper/test code after I attempted the exercises; explained each line.
+
+---
+
+## Day 2
+- **Date:** 2026-12-13
+- **What we did:**
+  - Extended toy LWE from one bit to whole messages (bit packing: `bytes_to_bits` / `bits_to_bytes`, `encrypt_message` / `decrypt_message`).
+  - Cleaned up `decrypt_bit` (removed unused variables; distance now measured on the mod-q circle).
+  - Ran a noise/correctness experiment (`experiments/noise_correctness.py`) that sweeps the noise bound and records the decryption failure rate. Averaged over 10 keys per noise level so the curve is honest.
+  - Result table saved to `experiments/results/noise_correctness.csv`, graph to `reports/figures/noise_correctness.png`.
+  - Added a centered binomial (CBD) sampler in `src/mlkem/sampling.py` with tests - first piece of the ML-KEM code path.
+  - Tests: 19 passed.
+- **What I understood:**
+  - Encrypting a message = encrypt each bit separately with a fresh random selector `r`.
+  - The failure condition for BOTH bit values is the same: decrypt fails when |e.r| pushes p more than q/4 away from its target.
+  - As noise grows, failure rate goes 0% -> ~15% -> ~45% -> ~50% (coin flip).
+  - One key can be lucky/unlucky; experiments must average over several keys.
+- **What's unclear:**
+  - Still want more practice with the A^T*r dimension bookkeeping.
+  - CBD bit ordering: textbook version vs FIPS 203 Algorithm 8 exact byte layout (to pin in Week 2).
+- **Where AI helped:**
+  - Wrote the message-encryption wrappers and the experiment harness.
+  - Diagnosed a weird experiment curve (a single unlucky key had a large mean noise) and fixed it by averaging over keys.
