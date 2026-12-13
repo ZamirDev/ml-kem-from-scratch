@@ -58,3 +58,27 @@ After each session, record:
 - **Where AI helped:**
   - Wrote the message-encryption wrappers and the experiment harness.
   - Diagnosed a weird experiment curve (a single unlucky key had a large mean noise) and fixed it by averaging over keys.
+
+---
+
+## Day 3 - Week 2 starts (code day)
+- **Date:** 2026-12-13
+- **What we did:**
+  - Built the ring `Z_q[x]/(x^256+1)` in `src/math/poly.py`: add, sub, neg, schoolbook (negacyclic) multiply.
+  - Wrote `tests/test_poly.py`, including the defining relation `x^255 * x = -1`.
+  - Built the NTT in `src/math/ntt.py`: `bitrev7`, zeta table (`17^BitRev7(i) mod 3329`), forward `ntt`, `intt`, `multiply_ntts` with `base_case_multiply`, and `poly_mul_ntt`.
+  - Wrote `tests/test_ntt.py`: root-of-unity checks, published zeta prefix, round trip, linearity, and NTT-vs-schoolbook equality on random AND small-coefficient inputs.
+  - Ran `experiments/ntt_vs_schoolbook.py`: schoolbook 6.843 ms, NTT 0.746 ms -> 9.17x faster in pure Python, results identical.
+  - Tests: 42 passed.
+- **What I understood (so far, before the math lesson):**
+  - The NTT is "evaluate at roots of unity, multiply pointwise, interpolate back".
+  - `q = 3329` is `1 mod 256`, which is exactly why a 256th root of unity (17) exists.
+  - ML-KEM's NTT is not a full 256-point transform: it produces 128 degree-2 blocks, so multiplication uses a two-coefficient base case.
+  - The published `zetas` table starts `1, 1729, 2580, 3289, ...` and my computed table reproduces it, which is good evidence the ordering is spec-correct before KATs.
+- **What's unclear (for tomorrow's math lesson):**
+  - Why bit-reversal ordering appears at all, and why the output is bit-reversed.
+  - Why the inverse NTT normalises by `128^-1` and not `256^-1`.
+  - Why the block constant is `zeta^(2*BitRev7(i)+1)` and not just `zeta^i`.
+- **Where AI helped:**
+  - Wrote the ring and NTT implementations with tests first.
+  - Caught the NTT/zeta-ordering risk early by testing against a published table prefix rather than only round-tripping.

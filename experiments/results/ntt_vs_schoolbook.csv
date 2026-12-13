@@ -1,0 +1,2 @@
+n,q,rounds,schoolbook_ms_median,ntt_ms_median,speedup,results_agree
+256,3329,20,6.843,0.746,9.17,True
