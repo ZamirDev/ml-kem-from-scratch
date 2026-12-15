@@ -129,3 +129,4 @@ After each session, record:
   - Week 4: LWE attack scaling study + report (cut attack depth first if behind).
 - **Where AI helped:**
   - Located and verified the official KAT source, built the harness, and ran the full 300-vector gate.
+- Added `scripts/demo_kem.py`: tiny end-to-end ML-KEM-1024 demo (keygen -> encaps -> decaps) using the os.urandom convenience API, plus tampered-ciphertext implicit rejection. Verified: shared secret match True, tampered key differs, sizes 1568/3168/1568.
