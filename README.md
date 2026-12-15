@@ -26,8 +26,29 @@ pip install -r requirements.txt
 ## Running tests
 
 ```bash
-pytest -q
+python -m pytest --tb=short
 ```
+
+### Official KAT validation (Week 3 gate)
+
+`data/kat/` holds 100 known-answer vectors per parameter set, generated from
+the **official pq-crystals/kyber reference implementation** with the NIST
+PQCgenKAT generator (gist:
+<https://gist.github.com/itzmeanjan/c8f5bc9640d0f0bdd2437dfe364d7710>).
+`src/mlkem/kat.py` verifies each file's published SHA-256 before using it, so
+modified or invented vectors cannot pass.
+
+```bash
+python scripts/verify_kat.py            # full gate: 300 vectors, ~60s
+python scripts/verify_kat.py --set 1024 # just ML-KEM-1024
+python scripts/verify_kat.py --limit 5  # quick subset
+```
+
+Normal `pytest` also checks a few vectors per set by default; set
+`MLKEM_KAT_LIMIT=100` to make pytest run the full set.
+
+Current status: **300/300 vectors pass** (KeyGen, Encaps, and Decaps for
+512/768/1024).
 
 ## Repo layout
 
@@ -44,3 +65,9 @@ pytest -q
 ## Status
 
 Project in progress (4-week learning plan).
+
+- Week 1: toy LWE + math helpers — done
+- Week 2: ring/NTT, sampling, encoding, K-PKE, FO/ML-KEM — done
+- Week 3: official KAT validation — done (300/300 pass). Remaining: FO/CCA
+  math lesson and a small demo/CLI.
+- Week 4: LWE attack scaling + report — next

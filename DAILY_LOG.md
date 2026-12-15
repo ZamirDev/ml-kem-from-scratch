@@ -105,3 +105,27 @@ After each session, record:
   - Need to wire the public convenience API shape to match the spec naming/usage cleanly and add a small CLI/demo.
 - **Where AI helped:**
   - Implemented K-PKE + ML-KEM and wrote cross-checks against an independent reference to catch ordering/encoding bugs early.
+
+---
+
+## Day 5 - Week 3 (code): official KAT harness
+- **Date:** 2026-12-15
+- **What we did:**
+  - Downloaded official KAT files from the gist that generated them from the pq-crystals/kyber reference implementation (commit where `standard` merged to `main`) using the NIST PQCgenKAT generator.
+  - Verified SHA-256 of all 3 files against published digests (exact match). Files: 100 cases each, fields d/z/pk/sk/m/ct/ss.
+  - Added `src/mlkem/kat.py`: parser, integrity check, field-size check, and KeyGen+Encaps+Decaps verification against each vector.
+  - Added `tests/test_kat.py` (fast subset by default, `MLKEM_KAT_LIMIT` env var for full run) and `scripts/verify_kat.py` CLI for full verification.
+  - Updated README with KAT provenance and commands.
+- **What I understood:**
+  - This is the real gate: our earlier cross-check was against an independent formula-level reference; KATs compare against the official implementation's exact bytes.
+  - Hashing the vector files before use means we cannot accidentally validate against modified/invented data.
+  - KAT input is the actual seeds (d, z, m), not precomputed keys, so it exercises the whole deterministic pipeline.
+- **Results:**
+  - `pytest`: 77 passed.
+  - `python scripts/verify_kat.py`: 300/300 vectors PASS (100 per set; ~60s total). KeyGen, Encaps, and Decaps all match official output for ML-KEM-512/768/1024.
+- **What's unclear / next:**
+  - FO/CCA security intuition and implicit rejection deserve a proper math lesson (deferred).
+  - Need a small demo/CLI showing the convenience API end-to-end.
+  - Week 4: LWE attack scaling study + report (cut attack depth first if behind).
+- **Where AI helped:**
+  - Located and verified the official KAT source, built the harness, and ran the full 300-vector gate.

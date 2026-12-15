@@ -1,0 +1,4 @@
+# KAT files are verified by published SHA-256 hashes. Git must not rewrite
+# their line endings on checkout (core.autocrlf=true on Windows would break
+# the integrity check).
+data/kat/*.kat binary
