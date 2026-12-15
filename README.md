@@ -50,6 +50,12 @@ Normal `pytest` also checks a few vectors per set by default; set
 Current status: **300/300 vectors pass** (KeyGen, Encaps, and Decaps for
 512/768/1024).
 
+## Math reference
+
+- `docs/MATH_SUMMARY.md` — one consolidated note: all math used in the project
+  and why each layer works (mod arithmetic → LWE → NTT → K-PKE → FO/KEM → KATs).
+- `docs/MATH_NOTES.md` — the longer beginner revision sheet from Week 1.
+
 ## Repo layout
 
 - `src/math/` — modular arithmetic, polynomial ring, NTT

@@ -334,8 +334,10 @@ number with a **polynomial**, and each vector with a vector of polynomials:
 
 - Ring: `Z_q[x] / (x^256 + 1)` — polynomials of degree < 256, with
   `x^256 = -1`. One ring element holds 256 coefficients at once.
-- `q = 3329`, and `q = 1 mod 512`, which is what allows a fast NTT (Number
-  Theoretic Transform) instead of slow schoolbook multiplication.
+- `q = 3329`, and `q - 1 = 3328 = 256 * 13`: so `256` divides `q-1` (there is a
+  primitive 256th root of unity, `zeta = 17`) but `512` does not. That is what
+  allows the fast NTT (Number Theoretic Transform) and why it splits into 128
+  degree-2 blocks instead of 256 linear factors.
 - ML-KEM-1024 uses `k = 4` such polynomials, so the effective dimension is
   `4 * 256 = 1024`.
 - Noise comes from CBD with a spec-defined `eta`; parameters must be read from

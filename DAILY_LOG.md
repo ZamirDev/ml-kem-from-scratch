@@ -130,3 +130,7 @@ After each session, record:
 - **Where AI helped:**
   - Located and verified the official KAT source, built the harness, and ran the full 300-vector gate.
 - Added `scripts/demo_kem.py`: tiny end-to-end ML-KEM-1024 demo (keygen -> encaps -> decaps) using the os.urandom convenience API, plus tampered-ciphertext implicit rejection. Verified: shared secret match True, tampered key differs, sizes 1568/3168/1568.
+- Wrote `docs/MATH_SUMMARY.md`: one consolidated reference note covering ALL math in the project and how it works (mod arithmetic/vectors -> CBD probability -> lattices/LWE + toy cancellation proof -> ring Z_q[x]/(x^256+1) -> partial NTT with zeta=17, BitRev7, gamma blocks, 128^-1=3303 -> FIPS sampling + LSB-first bit order -> compress/decompress error bounds -> K-PKE cancellation identity -> FO transform + implicit rejection -> KAT validation -> Week 4 attack preview). No interactive lesson, just the written note requested.
+- Verified facts before writing: q-1 = 3328 = 256*13 (so 256 | q-1 but 512 does not; zeta=17 is a primitive 256th root, zeta^128=-1); FIPS 203 failure rates 2^-138.8 / 2^-164.8 / 2^-174.8; bit 1 encodes to ceil(q/2)=1665.
+- Fixed a wrong claim in `docs/MATH_NOTES.md` (it said q = 1 mod 512; corrected to q = 1 mod 256, 512 does not divide q-1).
+- Linked both notes from README.
