@@ -55,6 +55,8 @@ Current status: **300/300 vectors pass** (KeyGen, Encaps, and Decaps for
 - `docs/MATH_SUMMARY.md` — one consolidated note: all math used in the project
   and why each layer works (mod arithmetic → LWE → NTT → K-PKE → FO/KEM → KATs).
 - `docs/MATH_NOTES.md` — the longer beginner revision sheet from Week 1.
+- `reports/WEEK4_ATTACKS.md` — Week 4 LWE attack-scaling study: embedding
+  lattice, LLL, noise/dimension/sample sweeps, and what the results do not say.
 
 ## Repo layout
 
@@ -68,12 +70,28 @@ Current status: **300/300 vectors pass** (KeyGen, Encaps, and Decaps for
 - `data/kat/` — official KAT files (source documented)
 - `DAILY_LOG.md` — learning log
 
+## Week 4 attack study
+
+A pure-Python LLL / LWE-embedding experiment that runs on Windows without
+fpylll, WSL, or Colab:
+
+```bash
+python experiments/lwe_attack_scaling.py
+```
+
+It writes CSVs to `experiments/results/` and a chart to
+`reports/figures/lwe_attack_scaling.png` (matplotlib needed only for the chart;
+the `Ada-SI` venv in the parent folder has it). Headline: exact recovery drops
+from 5/5 to 0/5 as noise grows from 4 to 16 at `n=12, m=14, q=257`, while LLL
+cost grows roughly as `n^2.86`. See `reports/WEEK4_ATTACKS.md` for the full
+analysis and the limits of this toy study. A draft LinkedIn write-up is in
+`reports/LINKEDIN_POST.md`.
+
 ## Status
 
-Project in progress (4-week learning plan).
+All four weeks of the learning plan are complete.
 
 - Week 1: toy LWE + math helpers — done
 - Week 2: ring/NTT, sampling, encoding, K-PKE, FO/ML-KEM — done
-- Week 3: official KAT validation — done (300/300 pass). Remaining: FO/CCA
-  math lesson and a small demo/CLI.
-- Week 4: LWE attack scaling + report — next
+- Week 3: official KAT validation — done (300/300 pass) + end-to-end demo
+- Week 4: LWE attack scaling + report — done (LLL, 3 measured sweeps)

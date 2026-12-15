@@ -3,7 +3,7 @@
 This is a **reference note, not a lesson**: it says what mathematics each layer
 of the project uses and *why the construction works*. It covers everything from
 the toy LWE exercise in Week 1 to the KAT-verified ML-KEM implementation in Week
-3 and the attack work planned for Week 4.
+3 and the measured LWE attack-scaling study in Week 4.
 
 **Framing:** this is educational code. Nothing here is "unbreakable". The
 accurate claim is: **no efficient quantum attack is known** against ML-KEM at
@@ -22,7 +22,7 @@ the recommended parameters.
 | K-PKE | Module-LWE equations, re-encryption cancellation | `src/mlkem/kpke.py` |
 | ML-KEM (FO) | hashes H/G/J, implicit rejection, CCA transform | `src/mlkem/kem.py` |
 | Validation | deterministic seeds, SHA-256 integrity, exact byte comparison | `src/mlkem/kat.py` |
-| Week 4 | lattices, SVP/CVP, LLL/BKZ, cost scaling | `src/attacks/` (planned) |
+| Week 4 | lattices, SVP/CVP, LLL reduction, LWE embedding, cost scaling | `src/attacks/`, `experiments/lwe_attack_scaling.py` |
 
 Parameters come from **FIPS 203** (`src/mlkem/params.py` is the single source of
 truth). They are never guessed.
@@ -353,18 +353,42 @@ Result: **300/300 official vectors pass** across all three sets.
 
 ---
 
-## 12. Week 4 preview: the attack side
+## 12. Week 4: the attack side (measured)
 
-The toy LWE exercise shows *why* noise hides the secret. Week 4 studies *how
-much* noise is needed to resist lattice attacks:
+The toy LWE exercise shows *why* noise hides the secret. Week 4 measures *how
+much* noise is needed to defeat a lattice attack.
 
-- Build a lattice from the LWE samples; recovering `s` becomes a CVP/SVP
-  instance. LLL/BKZ reduce the basis to find short vectors.
-- Cost grows steeply with dimension `n` and with the noise-to-modulus ratio.
-  Small toy parameters are breakable; ML-KEM-1024's `1024`-dimensional
-  module-LWE with CBD noise is not, with no efficient quantum attack known.
-- The deliverable is a measured scaling curve (small `n`), not a claim about
-  breaking real ML-KEM.
+**Embedding.** From `b = A*s + e (mod q)` build the Kannan basis whose rows are
+`q*e_i`, the columns of `A` (with an identity block), and `b` (with embedding
+constant `K`). A combination with embedding coefficient `t` gives
+`(q*z + t*b - A*s', s', t*K)`. For `t=1, s'=s` this is `(e, s, K)` — short
+because all three pieces are small. Recovering `s` is now a shortest-vector
+problem. **LLL** (or the stronger BKZ) reduces the basis to expose that vector.
+
+**Scoring matters.** "Candidate explains all samples within the noise bound"
+is not recovery: at high noise many wrong secrets also fit. The experiment
+scores exact recovery of the planted secret and reports wrong-but-consistent
+candidates separately.
+
+**Measured at `q=257`, 5 trials/point** (full tables in
+`reports/WEEK4_ATTACKS.md`):
+
+| sweep | result |
+|---|---|
+| cost, `m=n+2`, noise 2, `n=4..28` | 3.9 ms → 1020 ms, fit `time ∝ n^2.86`; recovery 5/5 down to 0/5 at `n=28` |
+| noise, `n=12, m=14` | exact recovery 5/5 at `B≤4`, 2/5 at `B=8`, 0/5 at `B≥16` |
+| samples, `n=12`, noise 8 | 3/5 at `m=13` → 5/5 at `m=20` |
+
+The noise threshold has a heuristic explanation: the lattice has
+`det^(1/d) ≈ 17.77` and Gaussian-heuristic shortest length `≈ 22.34`, while the
+planted vector's expected norm rises from `≈10.1` at `B=4` to `≈18.6` at `B=8`
+and `≈35.8` at `B=16`. When it stops being unusually short, LLL stops finding
+it.
+
+This is plain LWE with `n ≤ 28` and LLL only. ML-KEM-1024's Module-LWE has
+effective dimension `4 × 256 = 1024`, `q = 3329`, and CBD noise; its security
+estimates use BKZ cost models, not extrapolation from this toy. No efficient
+quantum attack is known for ML-KEM at recommended parameters.
 
 ## 13. Quick formula sheet
 
@@ -381,6 +405,8 @@ Compress/Decomp    round((2^d/q)x) mod 2^d ; round((q/2^d)y);  err <= q/2^(d+1)
 K-PKE dec          w = v - s.u = small_error + mu;  Compress_1(w) -> m
 ML-KEM             K,r = G(m||H(ek));  c = Enc(ek,m,r)
                    bad c -> J(z||c)   (implicit rejection)
+LWE embedding      (q*z + t*b - A*s', s', t*K);  t=1,s'=s -> (e,s,K) is short
+attack scoring     exact planted-secret recovery, not "fits the samples"
 ```
 
 **Sources:** NIST FIPS 203 (final, Aug 2024) for all constants and algorithms;

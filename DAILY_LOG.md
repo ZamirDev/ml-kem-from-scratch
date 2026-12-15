@@ -134,3 +134,23 @@ After each session, record:
 - Verified facts before writing: q-1 = 3328 = 256*13 (so 256 | q-1 but 512 does not; zeta=17 is a primitive 256th root, zeta^128=-1); FIPS 203 failure rates 2^-138.8 / 2^-164.8 / 2^-174.8; bit 1 encodes to ceil(q/2)=1665.
 - Fixed a wrong claim in `docs/MATH_NOTES.md` (it said q = 1 mod 512; corrected to q = 1 mod 256, 512 does not divide q-1).
 - Linked both notes from README.
+## Day 6
+- **Date:** 2026-12-15
+- **What we did:**
+  - Started Week 4 despite fpylll being unavailable on Windows: wrote a pure-Python LLL so the study runs without WSL/Colab.
+  - `src/attacks/lattice.py`: Kannan LWE embedding lattice (`q*I`, A columns, b row with embedding constant K), exact `Fraction` LLL, then an incremental float LLL (~25x faster) with the standard mu/norm swap updates; tests confirm fast and exact versions agree on small bases.
+  - `src/attacks/lwe_attack.py`: seeded LWE instance generation, planted-secret verification, target-vector construction, candidate extraction from reduced rows, and the attack driver.
+  - Added `tests/test_attacks_lattice.py` and `tests/test_attacks_lwe.py` (15 new tests; full suite now 92 passing).
+  - `experiments/lwe_attack_scaling.py`: three sweeps (dimension cost, noise threshold, sample count) writing CSVs plus a 3-panel chart.
+  - Wrote `reports/WEEK4_ATTACKS.md`, linked it from README, and updated the Week 4 section of `docs/MATH_SUMMARY.md` from preview to measured results.
+- **What I understood:**
+  - LWE secret recovery becomes a shortest-vector problem via the embedding lattice; the target is `(e, s, K)` and LLL exposes it only while it is unusually short.
+  - Measurement trap found and fixed: "candidate fits samples within noise bound" is NOT recovery — at high noise 4-5/5 trials fit samples while recovering the *wrong* secret. Now scoring exact planted-secret recovery, with wrong-but-consistent reported separately.
+  - Measured (q=257, 5 trials): cost 3.9 ms -> 1020 ms for n=4 -> 28 (fit n^2.86), recovery 5/5 at noise<=4, 2/5 at noise=8, 0/5 at noise>=16; more samples (m=20 vs 14) restore 5/5 at noise=8.
+  - Gaussian heuristic explains the threshold: det^(1/27)=17.77, expected shortest ~22.34, planted norm ~10.1 (B=4) -> 18.6 (B=8) -> 35.8 (B=16).
+  - Absolute timings from pure Python are not comparable to fpylll; only curve shapes transfer. ML-KEM-1024 is rank-4 module-LWE over degree-256 ring (effective dim 1024), q=3329 — no efficient quantum attack is known.
+- **What's unclear / next:**
+  - Optional follow-up: BKZ/fpylll in WSL/Colab to push the dimension boundary, and a formal security-estimate section using BKZ blocksize cost models.
+  - Pending LinkedIn post draft about progress and the two Week 1-2 charts (now also the new attack chart).
+- **Where AI helped:**
+  - Diagnosed the weak success metric, implemented incremental LLL updates after the recompute-every-step version timed out, and verified the heuristic threshold against measured results.
