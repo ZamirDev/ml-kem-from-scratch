@@ -82,3 +82,26 @@ After each session, record:
 - **Where AI helped:**
   - Wrote the ring and NTT implementations with tests first.
   - Caught the NTT/zeta-ordering risk early by testing against a published table prefix rather than only round-tripping.
+
+---
+
+## Day 4 - Week 2 (code day 2): K-PKE + FO/ML-KEM
+- **Date:** 2026-12-15
+- **What we did:**
+  - Added FIPS 203 parameter sets in `src/mlkem/params.py` (single source of truth, Table 2 sizes/params for 512/768/1024).
+  - Added FIPS 203 bit/byte encoding in `src/mlkem/encoding.py` (LSB-first BitsToBytes/BytesToBits, Compress/Decompress, ByteEncode/ByteDecode with d==12 non-canonical reject).
+  - Added hash wrappers in `src/mlkem/hashfns.py` (H/G/J/PRF) and spec sampling in `src/mlkem/sampling.py` (SampleNTT Alg.7 + SHAKE128 rejection; SamplePolyCBD Alg.8 + PRF_eta). Kept the Week 1 toy CBD for old tests/experiment.
+  - Built K-PKE in `src/mlkem/kpke.py` (Alg. 13-15): keygen/encrypt/decrypt on top of the ring+NTT.
+  - Built ML-KEM (FO transform) in `src/mlkem/kem.py` (Alg. 16-18): KeyGen_internal / Encaps_internal / Decaps_internal with implicit rejection, plus os.urandom convenience wrappers.
+  - Cross-checked SampleNTT/SamplePolyCBD, K-PKE, and ML-KEM outputs against an independent formula-level FIPS-203 reference on fixed seeds for all 3 parameter sets (matched). Also checked implicit-rejection key matches the reference.
+  - Tests: 71 passed.
+- **What I understood:**
+  - K-PKE is the "math" encryption; ML-KEM wraps it with the Fujisaki-Okamoto transform so a bad ciphertext returns a pseudorandom key (implicit rejection) instead of leaking info.
+  - The decapsulation key packs (dk_pke || ek || H(ek) || z) so decaps can re-encrypt and compare.
+  - Byte/bit order and the A-matrix index order (rho || j || i) are easy places to be "self-consistent but wrong", so cross-checks matter before KATs.
+- **What's unclear / next:**
+  - Still need to validate against OFFICIAL NIST ACVP/ML-KEM known-answer test vectors (Week 3 gate) - the current cross-check is not the same thing as official KATs.
+  - FO/CCA security intuition and the constant-time caveat deserve a real math/crypto lesson (tomorrow).
+  - Need to wire the public convenience API shape to match the spec naming/usage cleanly and add a small CLI/demo.
+- **Where AI helped:**
+  - Implemented K-PKE + ML-KEM and wrote cross-checks against an independent reference to catch ordering/encoding bugs early.
