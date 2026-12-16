@@ -290,6 +290,14 @@ def is_lll_reduced(
 
 
 def squared_norm(v: list[int] | list[Fraction]) -> int | Fraction:
+    """Return the squared Euclidean norm of a vector (exact, no sqrt).
+
+    Args:
+        v: Integer or Fraction vector.
+
+    Returns:
+        Sum of squares of entries.
+    """
     return sum(x * x for x in v)
 
 

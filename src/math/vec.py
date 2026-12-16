@@ -1,4 +1,4 @@
-﻿"""Vector and matrix operations modulo q.
+"""Vector and matrix operations modulo q.
 
 LWE uses vectors and matrices of integers mod q. These helpers do
 component-wise arithmetic with reduction mod q.

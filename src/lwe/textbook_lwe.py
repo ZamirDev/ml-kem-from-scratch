@@ -1,4 +1,4 @@
-﻿"""Tiny textbook LWE (Regev-style) bit encryption -- educational stepping stone.
+"""Tiny textbook LWE (Regev-style) bit encryption -- educational stepping stone.
 
 This is a TOY implementation to learn the idea. It is NOT secure as configured
 with small demo parameters, and it must NEVER be used to protect real data.

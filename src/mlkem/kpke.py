@@ -70,14 +70,16 @@ def _dot_ntt(a_hat: list[list[int]], b_hat: list[list[int]]) -> list[int]:
 # ---------------------------------------------------------------------------
 
 def kpke_keygen(params: MLKEMParams, d: bytes) -> tuple[bytes, bytes]:
-    """Generate a K-PKE key pair.
+    """Generate a K-PKE key pair (FIPS 203 Alg. 13).
+
+    K-PKE is the IND-CPA PKE inside ML-KEM (not the final KEM).
 
     Args:
         params: ML-KEM parameter set.
         d: 32-byte random seed.
 
     Returns:
-        (ek_pke, dk_pke)
+        ``(ek_pke, dk_pke)`` as bytes.
     """
     if len(d) != 32:
         raise ValueError("d must be 32 bytes")
@@ -117,15 +119,16 @@ def kpke_keygen(params: MLKEMParams, d: bytes) -> tuple[bytes, bytes]:
 # ---------------------------------------------------------------------------
 
 def kpke_encrypt(params: MLKEMParams, ek_pke: bytes, m: bytes, r: bytes) -> bytes:
-    """Encrypt a 32-byte message under a K-PKE public key.
+    """Encrypt a 32-byte message under a K-PKE public key (FIPS 203 Alg. 14).
 
     Args:
-        ek_pke: encryption key (384*k + 32 bytes).
-        m:      32-byte message.
-        r:      32-byte randomness seed.
+        params: ML-KEM parameter set.
+        ek_pke: Encryption key (``384*k + 32`` bytes).
+        m: 32-byte message.
+        r: 32-byte randomness seed.
 
     Returns:
-        ciphertext bytes (32*(du*k + dv)).
+        Ciphertext bytes (``32*(du*k + dv)``).
     """
     k = params.k
     expected_ek = 384 * k + 32
@@ -184,14 +187,15 @@ def kpke_encrypt(params: MLKEMParams, ek_pke: bytes, m: bytes, r: bytes) -> byte
 # ---------------------------------------------------------------------------
 
 def kpke_decrypt(params: MLKEMParams, dk_pke: bytes, c: bytes) -> bytes:
-    """Decrypt a K-PKE ciphertext.
+    """Decrypt a K-PKE ciphertext (FIPS 203 Alg. 15).
 
     Args:
-        dk_pke: decryption key (384*k bytes).
-        c:      ciphertext (32*(du*k + dv) bytes).
+        params: ML-KEM parameter set.
+        dk_pke: Decryption key (``384*k`` bytes).
+        c: Ciphertext (``32*(du*k + dv)`` bytes).
 
     Returns:
-        32-byte message.
+        Decrypted 32-byte message.
     """
     k = params.k
     expected_dk = 384 * k

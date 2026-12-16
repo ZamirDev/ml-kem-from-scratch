@@ -15,6 +15,21 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class MLKEMParams:
+    """One ML-KEM parameter set (FIPS 203, Table 2).
+
+    Pick one of the ready-made constants below (ML_KEM_512/768/1024) instead of
+    constructing this yourself. The field names match the spec.
+
+    Attributes:
+        name: Parameter-set name ("ML-KEM-512/768/1024").
+        k: Module rank (number of polynomials in a vector).
+        eta1: CBD noise parameter for s, e, r, e1.
+        eta2: CBD noise parameter for e2.
+        du: Compression bits for u (ciphertext part).
+        dv: Compression bits for v (ciphertext part).
+        n: Ring degree (always 256).
+        q: Modulus (always 3329).
+    """
     name: str
     k: int      # module rank (number of polynomials in a vector)
     eta1: int   # CBD parameter for s, e, r, e1
@@ -28,21 +43,25 @@ class MLKEMParams:
 
     @property
     def public_key_bytes(self) -> int:
+        """Size of the encapsulation key (ek) in bytes."""
         # ek = ByteEncode_12(t_hat) || rho  (32 bytes for rho)
         return 384 * self.k + 32
 
     @property
     def secret_key_bytes(self) -> int:
+        """Size of the decapsulation key (dk) in bytes."""
         # dk = ek || ByteEncode_12(s_hat) || H(ek) || z
         return 768 * self.k + 96
 
     @property
     def ciphertext_bytes(self) -> int:
+        """Size of the ciphertext in bytes."""
         # c = ByteEncode_du(Compress_du(u)) || ByteEncode_dv(Compress_dv(v))
         return 32 * (self.du * self.k + self.dv)
 
     @property
     def shared_secret_bytes(self) -> int:
+        """Size of the shared secret in bytes (always 32)."""
         return 32
 
 
