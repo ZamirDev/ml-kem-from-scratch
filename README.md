@@ -1,97 +1,135 @@
-# ML-KEM-1024 from Scratch (Educational)
+# ML-KEM from Scratch (Educational)
 
-An educational, from-scratch Python project to understand and implement **ML-KEM-1024** (per NIST FIPS 203) and run a small **LWE attack-scaling study**.
+An educational, from-scratch Python implementation of **ML-KEM** (FIPS 203,
+ML-KEM-512/768/1024) plus a small toy-LWE and lattice-attack scaling study.
 
-## Important disclaimers
+> **Educational only.** Do not use this code to protect real data.
+> This implementation is **not constant-time** and is not a production
+> cryptography library.
+> ML-KEM is standardized by NIST; the accurate security claim is:
+> **no efficient quantum attack is known** for the recommended parameters
+> (not "unbreakable").
 
-- **Educational only.** Do not use this code to protect real data.
-- This project is **not** "unbreakable." The accurate statement is: **no efficient quantum attack is known** against ML-KEM when used with recommended parameters.
-- Parameters and behavior must be verified against the official NIST FIPS 203 specification and official known-answer test vectors (KATs). This repo is a learning project, not a production cryptography library.
+## What this repository contains
 
-## Goals
+- A small **textbook LWE** bit-encryption toy (learning stepping stone).
+- A from-scratch **ML-KEM** implementation (FIPS 203): parameters, encoding,
+  NTT/polynomial math, sampling, K-PKE, and the FO-transform KEM.
+- **Validation**: official/reference KAT vectors (300/300), NIST ACVP FIPS 203
+  vectors (pinned + SHA-256 verified), negative/input-validation tests, seeded
+  round-trip property tests, and a limited independent ML-KEM-768 cross-check.
+- A small **LWE lattice-attack scaling** experiment (toy parameters only).
 
-1. Build a small **textbook LWE (Regev-style)** bit-encryption scheme as a stepping stone.
-2. Implement **ML-KEM-1024** from scratch (configurable for 512/768/1024), including ring arithmetic, NTT, sampling, encoding, K-PKE, and the Fujisaki-Okamoto transform.
-3. Validate against official KATs and (optionally) cross-check with a trusted library.
-4. Run small LWE attack experiments (LLL/BKZ) and write a short report on how attack cost scales.
-
-## Setup
+## Quick start
 
 ```bash
 python -m venv .venv
 # Windows (PowerShell): .venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Running tests
+Run tests:
 
 ```bash
 python -m pytest --tb=short
 ```
 
-### Official KAT validation (Week 3 gate)
-
-`data/kat/` holds 100 known-answer vectors per parameter set, generated from
-the **official pq-crystals/kyber reference implementation** with the NIST
-PQCgenKAT generator (gist:
-<https://gist.github.com/itzmeanjan/c8f5bc9640d0f0bdd2437dfe364d7710>).
-`src/mlkem/kat.py` verifies each file's published SHA-256 before using it, so
-modified or invented vectors cannot pass.
+Run the full reference KAT gate (300 vectors):
 
 ```bash
-python scripts/verify_kat.py            # full gate: 300 vectors, ~60s
-python scripts/verify_kat.py --set 1024 # just ML-KEM-1024
-python scripts/verify_kat.py --limit 5  # quick subset
+python scripts/verify_kat.py
 ```
 
-Normal `pytest` also checks a few vectors per set by default; set
-`MLKEM_KAT_LIMIT=100` to make pytest run the full set.
+Run the end-to-end demo:
 
-Current status: **300/300 vectors pass** (KeyGen, Encaps, and Decaps for
-512/768/1024).
+```bash
+python scripts/demo_kem.py
+```
 
-## Math reference
+## Public API
 
-- `docs/MATH_SUMMARY.md` — one consolidated note: all math used in the project
-  and why each layer works (mod arithmetic → LWE → NTT → K-PKE → FO/KEM → KATs).
-- `docs/MATH_NOTES.md` — the longer beginner revision sheet from Week 1.
-- `reports/WEEK4_ATTACKS.md` — Week 4 LWE attack-scaling study: embedding
-  lattice, LLL, noise/dimension/sample sweeps, and what the results do not say.
+Run from the repository root (the project uses a `src/` layout):
 
-## Repo layout
+```python
+from src.mlkem.params import ML_KEM_512, ML_KEM_768, ML_KEM_1024
+from src.mlkem.kem import ml_kem_keygen, ml_kem_encaps, ml_kem_decaps
 
-- `src/math/` — modular arithmetic, polynomial ring, NTT
-- `src/lwe/` — textbook LWE stepping stone
-- `src/mlkem/` — ML-KEM components (params, sampling, encode, K-PKE, KEM)
-- `src/attacks/` — small LWE attack experiments
-- `tests/` — pytest tests (including KAT validation)
-- `experiments/` — scaling experiments and results
-- `reports/` — attack-scaling report and figures
-- `data/kat/` — official KAT files (source documented)
-- `DAILY_LOG.md` — learning log
+ek, dk = ml_kem_keygen(ML_KEM_768)      # generates randomness internally
+shared_secret, ciphertext = ml_kem_encaps(ML_KEM_768, ek)
+shared_secret2 = ml_kem_decaps(ML_KEM_768, dk, ciphertext)
+assert shared_secret2 == shared_secret
+```
 
-## Week 4 attack study
+- `ml_kem_keygen(params)` -> `(ek, dk)`
+- `ml_kem_encaps(params, ek)` -> `(shared_secret, ciphertext)`
+- `ml_kem_decaps(params, dk, ciphertext)` -> `shared_secret` (32 bytes)
 
-A pure-Python LLL / LWE-embedding experiment that runs on Windows without
-fpylll, WSL, or Colab:
+Deterministic `*_internal` variants exist for test-vector validation (KAT/ACVP).
+
+## Validation and evidence
+
+- Reference KATs: `data/kat/` (100 vectors per parameter set), verified by
+  recorded SHA-256 before use. Source/provenance is documented in
+  `src/mlkem/kat.py` and the KAT files are checked by the harness.
+- NIST ACVP FIPS 203 vectors: `data/acvp/` (pinned `usnistgov/ACVP-Server`
+  commit + per-file SHA-256 manifest in `data/acvp/README.md`).
+- Negative tests: wrong lengths/types, non-canonical encapsulation-key encoding,
+  decapsulation-key hash mismatch, and tampered-ciphertext implicit rejection.
+- Property/round-trip tests: seeded randomized cases across 512/768/1024.
+- Limited independent cross-check: pyca/cryptography ML-KEM-768 interop
+  (ML-KEM-768 only in that environment; `liboqs` was not installed).
+
+## Repository layout
+
+- `src/math/` ? modular arithmetic, polynomial ring, NTT
+- `src/lwe/` ? textbook LWE stepping stone
+- `src/mlkem/` ? ML-KEM (params, encoding, sampling, hashes, K-PKE, KEM, KAT/ACVP)
+- `src/attacks/` ? small LWE attack-study code (toy parameters)
+- `tests/` ? pytest tests
+- `scripts/` ? KAT gate and demo scripts
+- `data/kat/` ? reference KAT files (integrity-checked)
+- `data/acvp/` ? NIST ACVP vectors (integrity-checked, provenance recorded)
+- `docs/` ? math notes and learning guide
+- `experiments/` ? small experiments and recorded CSV results
+- `reports/` ? attack-scaling notes/figures
+
+## Documentation
+
+- `docs/LEARNING_GUIDE.md` ? read-in-order guide (per-file FIPS 203 refs, math,
+  plain-English explanations, and self-check questions).
+- `docs/MATH_SUMMARY.md` ? consolidated math reference.
+- `docs/MATH_NOTES.md` ? earlier detailed math notes.
+- `reports/WEEK4_ATTACKS.md` ? toy LWE attack-scaling study (measured, limited).
+
+## Lattice attack scaling study (toy)
+
+The attack study uses a pure-Python LLL implementation and small toy LWE
+instances so it runs on a normal machine. It is **not** a security estimate for
+real ML-KEM parameters.
 
 ```bash
 python experiments/lwe_attack_scaling.py
 ```
 
-It writes CSVs to `experiments/results/` and a chart to
-`reports/figures/lwe_attack_scaling.png` (matplotlib needed only for the chart;
-the `Ada-SI` venv in the parent folder has it). Headline: exact recovery drops
-from 5/5 to 0/5 as noise grows from 4 to 16 at `n=12, m=14, q=257`, while LLL
-cost grows roughly as `n^2.86`. See `reports/WEEK4_ATTACKS.md` for the full
-analysis and the limits of this toy study. A draft LinkedIn write-up is in
-`reports/LINKEDIN_POST.md`.
+The script writes CSVs under `experiments/results/`. The chart is optional and
+requires `matplotlib` (not required for tests/KATs).
 
-## Status
+## Notes on scope and limits
 
-All four weeks of the learning plan are complete.
+- Educational implementation; not constant-time; no side-channel hardening.
+- Correctness is supported by tests/vectors, not by formal proof.
+- Do not use for real data or production systems.
+- The attack study demonstrates scaling trends on toy parameters only.
 
-- Week 1: toy LWE + math helpers — done
-- Week 2: ring/NTT, sampling, encoding, K-PKE, FO/ML-KEM — done
-- Week 3: official KAT validation — done (300/300 pass) + end-to-end demo
-- Week 4: LWE attack scaling + report — done (LLL, 3 measured sweeps)
+## AI assistance
+
+Parts of this repository were developed with AI assistance (code drafting,
+refactoring, documentation drafting, and test scaffolding). All algorithm
+parameters/claims are intended to be grounded in FIPS 203 and verified by real
+test vectors; validation commands (`pytest`, `scripts/verify_kat.py`) are the
+project's evidence gate.
+
+## License
+
+MIT (see `LICENSE`).

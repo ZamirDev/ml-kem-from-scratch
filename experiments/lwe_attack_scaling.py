@@ -125,7 +125,7 @@ def sample_sweep(trials: int) -> list[dict]:
 
 
 def plot(cost: list[dict], noise: list[dict], samples: list[dict]) -> None:
-    """Optional chart; requires matplotlib (available in the Ada-SI venv)."""
+    """Optional chart; requires matplotlib (not required for tests/KATs)."""
     try:
         import matplotlib
         matplotlib.use("Agg")

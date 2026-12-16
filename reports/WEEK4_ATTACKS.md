@@ -166,10 +166,9 @@ python -m pytest --tb=short
 ```
 
 The experiment writes three CSV files under `experiments/results/` and, if
-matplotlib is available in the interpreter, `reports/figures/lwe_attack_scaling.png`.
-The interpreter at `C:\Users\zamir\OneDrive\Desktop\new web\Ada-SI\.venv\Scripts\python.exe`
-has matplotlib installed; the default `python` does not, and the script skips
-the chart cleanly in that case.
+`matplotlib` is installed, `reports/figures/lwe_attack_scaling.png`.
+`matplotlib` is optional (not required for tests/KATs); the script skips the
+chart cleanly when it is not available. The committed CSV data is the primary evidence.
 
 ## 5. Files
 

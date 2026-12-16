@@ -353,9 +353,9 @@ Result: **300/300 official vectors pass** across all three sets.
 
 ---
 
-## 12. Week 4: the attack side (measured)
+## 12. Attack-scaling study (measured, toy parameters)
 
-The toy LWE exercise shows *why* noise hides the secret. Week 4 measures *how
+The toy LWE exercise shows *why* noise hides the secret. The attack-scaling study measures *how
 much* noise is needed to defeat a lattice attack.
 
 **Embedding.** From `b = A*s + e (mod q)` build the Kannan basis whose rows are

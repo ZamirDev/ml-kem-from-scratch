@@ -1,6 +1,7 @@
-numpy
-pytest
-matplotlib
-# fpylll is needed for Week 4 lattice attack experiments.
-# It is easiest to install on Linux/WSL or Google Colab (not native Windows).
-# fpylll
+# Minimal dependencies for tests and the reference implementation.
+
+# Required for running tests / KAT verification:
+pytest>=7.0
+
+# Optional (only for regenerating plots in experiments/):
+# matplotlib>=3.7
