@@ -1,15 +1,15 @@
-# Week 4 — LWE attack scaling study
+# LWE attack scaling study (educational, toy parameters)
 
-**Scope:** a small, reproducible experiment showing *how* lattice attacks on LWE
-behave as dimension, noise, and sample count change. It is educational. It does
-not break ML-KEM and makes no claim of "unbreakability": the accurate statement
-is **no efficient quantum attack is known** against ML-KEM at recommended
-parameters.
+**Scope:** a small, reproducible experiment showing *how* lattice attacks on toy
+LWE instances behave as dimension, noise, and sample count change. It is
+educational. It does not break ML-KEM and makes no claim of "unbreakability":
+the accurate statement is **no efficient quantum attack is known** against
+ML-KEM at recommended parameters.
 
-Why pure Python instead of fpylll? This machine is Windows with no WSL/Colab set
-up, so the study uses a self-contained LLL implementation (`src/attacks/lattice.py`)
-that runs anywhere. That changes the *absolute* timings, not the *shape* of the
-curves.
+Why pure Python instead of fpylll? This environment is Windows with no
+WSL/Colab setup, so the study uses a self-contained LLL implementation
+(`src/attacks/lattice.py`) that runs anywhere. That changes the *absolute*
+timings, not the measured shape/trend within this toy range.
 
 ---
 
@@ -38,11 +38,10 @@ an unusually short vector in a lattice.
 
 ### LLL reduction
 
-`lll_reduce` is the Lenstra–Lenstra–Lovasz algorithm with incremental float
-Gram–Schmidt updates. `lll_reduce_exact` keeps the same algorithm with exact
+`lll_reduce` is the Lenstra-Lenstra-Lovasz algorithm with incremental float
+Gram-Schmidt updates. `lll_reduce_exact` keeps the same algorithm with exact
 `Fraction` arithmetic and is used in tests to cross-check the fast version on
-small bases (they produce identical squared norms). The exact version was
-~25× slower, which is why the sweeps use the float path.
+small bases (they produce identical squared norms). The sweeps use the float path.
 
 ### The attack
 
@@ -50,131 +49,110 @@ Reduce the embedding basis, then inspect each short row: if its embedding slot
 is a multiple of `K`, divide the secret slots by that multiple to get a
 candidate secret.
 
-**Important scoring detail.** My first version counted success when a candidate
-*explained all samples within the noise bound*. That metric is wrong: with a
-large bound, many wrong secrets also fit. The experiment therefore scores
-**exact recovery of the planted secret**, and separately records the
-"wrong but consistent" cases so the trap is visible in the data.
+**Important scoring detail.** "A secret that fits the samples" is the wrong
+metric: with a large noise bound, many wrong secrets also fit. The experiment
+therefore scores **exact recovery of the planted secret**, and separately
+records `wrong_but_consistent` cases so the trap is visible in the data.
 
 ---
 
-## 2. Results
+## 2. Results (measured)
 
-All sweeps use `q = 257`, 5 trials per point, secret entries in `{-1,0,1}`,
+All sweeps use `q = 257`, **30 trials per point**, secret entries in `{-1,0,1}`,
 and noise uniform in `[-B, B]`. Full data: `experiments/results/lwe_attack_*.csv`.
-Chart: `reports/figures/lwe_attack_scaling.png`.
+Chart (optional, requires matplotlib): `reports/figures/lwe_attack_scaling.png`.
+
+Success is reported as exact planted-secret recovery with a 95% Wilson confidence
+interval. These are small toy measurements (30 trials/point) on one machine;
+they show a trend in this range only. **No extrapolation** beyond the measured range.
 
 ### 2.1 Cost grows with dimension (`m = n+2`, noise = 2)
 
-| n | lattice dim | mean LLL time | exact recoveries |
-|---|---|---|---|
-| 4 | 11 | 3.9 ms | 5/5 |
-| 8 | 19 | 22.8 ms | 5/5 |
-| 12 | 27 | 63.0 ms | 5/5 |
-| 16 | 35 | 187.3 ms | 5/5 |
-| 20 | 43 | 418.7 ms | 5/5 |
-| 24 | 51 | 651.2 ms | 4/5 |
-| 28 | 59 | 1019.5 ms | 0/5 |
+| n | lattice dim | mean LLL time (ms) | median (ms) | exact recovery (95% CI) |
+|---:|---:|---:|---:|---|
+| 4 | 11 | 0.7 | 0.7 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) |
+| 8 | 19 | 5.2 | 4.7 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) |
+| 12 | 27 | 17.1 | 16.3 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) |
+| 16 | 35 | 40.0 | 39.1 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) |
+| 20 | 43 | 85.7 | 85.9 | 29/30 (96.7%, 95% CI [83.3%, 99.4%]) |
+| 24 | 51 | 142.8 | 142.6 | 26/30 (86.7%, 95% CI [70.3%, 94.7%]) |
+| 28 | 59 | 206.7 | 209.0 | 12/30 (40.0%, 95% CI [24.6%, 57.7%]) |
 
-Fitted slope on this small range: **time ∝ n^2.86** — roughly cubic, as expected
-for LLL's O(dim^4·log) behaviour with the constants involved. Recovery also
-degrades: at `n = 24` it is 4/5 and at `n = 28` it is 0/5 even with tiny noise.
-That is an LLL-quality limit, not a noise limit — stronger reduction (BKZ, or
-fpylll) would push this boundary out.
+Observed trend in this measured range: runtime increases quickly with dimension
+(about 0.7 ms at n=4 to 206.7 ms at n=28 in this run), while exact recovery
+drops at the high end (29/30 at n=20, 26/30 at n=24, 12/30 at n=28) under this
+plain LLL attack. The n=28 point is an LLL-quality/parameter limit in this toy
+setup, not a noise-limit result.
 
 ### 2.2 Noise hides the secret (`n = 12`, `m = 14`)
 
-| noise bound B | exact recovery | wrong secret that fits samples |
-|---|---|---|
-| 1 | 5/5 | 0 |
-| 2 | 5/5 | 0 |
-| 4 | 5/5 | 0 |
-| 8 | 2/5 | 0 |
-| 16 | 0/5 | 4 |
-| 24 | 0/5 | 5 |
-| 32 | 0/5 | 5 |
-| 48 | 0/5 | 4 |
-| 64 | 0/5 | 5 |
+| noise bound B | exact recovery (95% CI) | wrong but consistent |
+|---:|---|---:|
+| 1 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) | 0 |
+| 2 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) | 0 |
+| 4 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) | 0 |
+| 8 | 21/30 (70.0%, 95% CI [52.1%, 83.3%]) | 0 |
+| 16 | 0/30 (0.0%, 95% CI [0.0%, 11.4%]) | 26 |
+| 24 | 0/30 (0.0%, 95% CI [0.0%, 11.4%]) | 30 |
+| 32 | 0/30 (0.0%, 95% CI [0.0%, 11.4%]) | 30 |
+| 48 | 0/30 (0.0%, 95% CI [0.0%, 11.4%]) | 28 |
+| 64 | 0/30 (0.0%, 95% CI [0.0%, 11.4%]) | 30 |
 
-The threshold is between `B = 4` and `B = 8`. Above it, the old metric would
-have reported "success" 4–5 times out of 5 — while recovering the *wrong*
-secret every time. That is the single most useful lesson from this experiment.
-
-A heuristic explains the threshold. For this lattice:
-
-```
-dim d = m+n+1 = 27
-det = q^m * K  ->  det^(1/d) = 257^(14/27) ≈ 17.77
-Gaussian heuristic: shortest expected vector ≈ sqrt(d / (2*pi*e)) * det^(1/d) ≈ 22.34
-```
-
-Expected norm of the planted vector `(e, s, 1)` (using `Var(CBD/uniform)`
-approximation `E[e²] ≈ B(B+1)/3`, `E[s²] ≈ 2/3`):
-
-| B | expected planted norm |
-|---|---|
-| 4 | ≈ 10.1 |
-| 8 | ≈ 18.6 |
-| 16 | ≈ 35.8 |
-
-The planted vector is well below the "random shortest" length at `B ≤ 8` and
-above it at `B ≥ 16`, matching the observed collapse. This is a heuristic
-estimate, not a proof.
+The measured threshold is between `B = 4` and `B = 8` for this setup: recovery
+is 30/30 for B<=4, 21/30 for B=8, and 0/30 for B>=16. At high noise, many wrong
+secrets still fit the samples (e.g. 26-30 wrong-but-consistent out of 30), which
+is why exact recovery is the reported metric.
 
 ### 2.3 More samples make LWE easier (`n = 12`, noise = 8)
 
-| samples m | exact recoveries |
-|---|---|
-| 13 | 3/5 |
-| 14 | 3/5 |
-| 16 | 4/5 |
-| 20 | 5/5 |
-| 24 | 5/5 |
-| 28 | 5/5 |
+| samples m | exact recovery (95% CI) | wrong but consistent |
+|---:|---|---:|
+| 13 | 20/30 (66.7%, 95% CI [48.8%, 80.8%]) | 1 |
+| 14 | 22/30 (73.3%, 95% CI [55.6%, 85.8%]) | 0 |
+| 16 | 24/30 (80.0%, 95% CI [62.7%, 90.5%]) | 0 |
+| 20 | 28/30 (93.3%, 95% CI [78.7%, 98.2%]) | 0 |
+| 24 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) | 0 |
+| 28 | 30/30 (100.0%, 95% CI [88.6%, 100.0%]) | 0 |
 
-At the same noise level that broke the attack with 14 samples, 20 samples
-restore full recovery. Each extra equation constrains the secret further; this
-is why LWE parameter sets must specify both dimension *and* sample count.
+At the same noise level (B=8), more samples improve recovery in this range
+(20/30 at m=13 up to 30/30 at m>=24). This supports the qualitative point that
+sample count matters, but the numbers are only for this toy setup.
 
 ---
 
 ## 3. What this does and does not say
 
-**Shows:** noise size relative to `q`, dimension, and sample count are the
-three levers controlling lattice-attack difficulty. Short planted vectors are
-findable by LLL while they are unusually short; as noise grows they disappear
-into the lattice's normal short-vector landscape, and wrong secrets begin to
-fit the samples.
+**Shows (measured, toy range):** noise size relative to `q`, dimension, and
+sample count affect lattice-attack difficulty in the expected directions. The
+"wrong but consistent" column shows why naive success metrics are misleading.
 
-**Does not show:** anything quantitative about ML-KEM's security. This study
-uses plain LWE with `q = 257`, `n ≤ 28`, and LLL only. ML-KEM uses Module-LWE
-with rank `k = 4` over the ring `Z_3329[x]/(x^256+1)` — effective dimension
-`4 × 256 = 1024` — with CBD noise and compressed ciphertexts. Real security
-estimates use BKZ cost models, not extrapolations from a 59-dimensional
-pure-Python basis. No efficient quantum attack is known for those parameters.
+**Does not show:** any quantitative security claim about real ML-KEM. This study
+uses plain LWE with `q = 257`, small `n`, and a simple LLL attack. ML-KEM uses
+Module-LWE (FIPS 203) with much larger structured parameters (e.g. k=2/3/4 over
+n=256, q=3329) and different cost models. Do not extrapolate these timings or
+recovery rates to ML-KEM security.
 
-Also out of scope here: the FO/CCA layer. Attacking decapsulation behaviour is a
-different problem from solving the underlying LWE instance.
+Also out of scope: FO/CCA behavior, side channels, and optimized attacks (BKZ/sieving).
 
 ---
 
 ## 4. Reproduce
 
 ```bash
-python experiments/lwe_attack_scaling.py
+python experiments/lwe_attack_scaling.py --trials 30 --no-plot
 python -m pytest --tb=short
 ```
 
 The experiment writes three CSV files under `experiments/results/` and, if
-`matplotlib` is installed, `reports/figures/lwe_attack_scaling.png`.
+`matplotlib` is installed, can also write `reports/figures/lwe_attack_scaling.png`.
 `matplotlib` is optional (not required for tests/KATs); the script skips the
 chart cleanly when it is not available. The committed CSV data is the primary evidence.
 
 ## 5. Files
 
-- `src/attacks/lattice.py` — LWE embedding lattice, exact and incremental LLL
-- `src/attacks/lwe_attack.py` — instance generation, attack, verification
-- `tests/test_attacks_lattice.py`, `tests/test_attacks_lwe.py` — 15 new tests
-- `experiments/lwe_attack_scaling.py` — the three sweeps
-- `experiments/results/lwe_attack_{dimension,noise,samples}.csv` — raw numbers
-- `reports/figures/lwe_attack_scaling.png` — the three-panel chart
+- `src/attacks/lattice.py` - LWE embedding lattice, exact and incremental LLL
+- `src/attacks/lwe_attack.py` - instance generation, attack, verification
+- `tests/test_attacks_lattice.py`, `tests/test_attacks_lwe.py` - tests
+- `experiments/lwe_attack_scaling.py` - the three sweeps (configurable trials, CI)
+- `experiments/results/lwe_attack_{dimension,noise,samples}.csv` - measured results
+- `reports/figures/lwe_attack_scaling.png` - optional chart (if generated)

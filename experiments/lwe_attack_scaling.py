@@ -1,4 +1,4 @@
-"""Experiment: how does an LLL-based LWE attack scale? (Week 4)
+"""Experiment: how does an LLL-based LWE attack scale? (toy study)
 
 Three questions, each answered with a measured sweep rather than a claim:
 
@@ -11,13 +11,18 @@ Scoring rule: success means exact recovery of the planted secret, NOT "some
 secret that fits the samples". The latter is a weak test: when the noise bound
 is large, many wrong secrets fit too (the "wrong but consistent" column shows
 this). The attack is deliberately a toy (pure-Python LLL, q=257, small n): the
-point is the *shape* of the curves, not any statement about breaking ML-KEM.
+point is the *shape* of the measured curves, not any statement about breaking
+ML-KEM. Results are reported only for the measured parameter range (no
+extrapolation).
 
 Run from the repo root:
     python experiments/lwe_attack_scaling.py
+    python experiments/lwe_attack_scaling.py --trials 30
 """
 
+import argparse
 import csv
+import math
 import statistics
 import sys
 import time
@@ -34,6 +39,22 @@ from src.attacks.lwe_attack import (  # noqa: E402
 Q = 257
 RESULTS = ROOT / "experiments" / "results"
 FIGURES = ROOT / "reports" / "figures"
+
+
+def wilson_95_ci(successes: int, trials: int) -> tuple[float, float]:
+    """95% Wilson score interval for a binomial proportion.
+
+    Reported as an honest uncertainty bound for finite trial counts.
+    This does not justify extrapolation beyond the measured range.
+    """
+    if trials <= 0:
+        return (0.0, 0.0)
+    z = 1.96
+    phat = successes / trials
+    denom = 1.0 + (z * z) / trials
+    center = (phat + (z * z) / (2 * trials)) / denom
+    margin = (z * math.sqrt((phat * (1 - phat) / trials) + ((z * z) / (4 * trials * trials)))) / denom
+    return (max(0.0, center - margin), min(1.0, center + margin))
 
 
 def one_trial(n: int, m: int, noise: int, seed: int) -> tuple[bool, bool, float]:
@@ -65,6 +86,7 @@ def cost_sweep(trials: int) -> list[dict]:
             ok, _, dt = one_trial(n, n + 2, 2, 400 + t)
             exact += ok
             times.append(dt)
+        lo, hi = wilson_95_ci(exact, trials)
         rows.append({
             "n": n,
             "m": n + 2,
@@ -73,6 +95,8 @@ def cost_sweep(trials: int) -> list[dict]:
             "trials": trials,
             "exact_recoveries": exact,
             "success_rate": round(exact / trials, 3),
+            "success_rate_ci95_low": round(lo, 3),
+            "success_rate_ci95_high": round(hi, 3),
             "time_ms_mean": round(statistics.mean(times) * 1e3, 1),
             "time_ms_median": round(statistics.median(times) * 1e3, 1),
         })
@@ -88,6 +112,7 @@ def noise_sweep(trials: int) -> list[dict]:
             ok, bad, _ = one_trial(12, 14, noise, 200 + t)
             exact += ok
             wrong += bad
+        lo, hi = wilson_95_ci(exact, trials)
         rows.append({
             "n": 12,
             "m": 14,
@@ -96,6 +121,8 @@ def noise_sweep(trials: int) -> list[dict]:
             "trials": trials,
             "exact_recoveries": exact,
             "success_rate": round(exact / trials, 3),
+            "success_rate_ci95_low": round(lo, 3),
+            "success_rate_ci95_high": round(hi, 3),
             "wrong_but_consistent": wrong,
         })
     return rows
@@ -110,6 +137,7 @@ def sample_sweep(trials: int) -> list[dict]:
             ok, bad, _ = one_trial(12, m, 8, 500 + t)
             exact += ok
             wrong += bad
+        lo, hi = wilson_95_ci(exact, trials)
         rows.append({
             "n": 12,
             "m": m,
@@ -119,6 +147,8 @@ def sample_sweep(trials: int) -> list[dict]:
             "trials": trials,
             "exact_recoveries": exact,
             "success_rate": round(exact / trials, 3),
+            "success_rate_ci95_low": round(lo, 3),
+            "success_rate_ci95_high": round(hi, 3),
             "wrong_but_consistent": wrong,
         })
     return rows
@@ -167,7 +197,7 @@ def plot(cost: list[dict], noise: list[dict], samples: list[dict]) -> None:
     ax.set_ylabel("exact recovery (%)")
     ax.set_ylim(-5, 105)
 
-    fig.suptitle("Toy LWE / LLL scaling study (q = 257) -- educational, not ML-KEM security",
+    fig.suptitle("Toy LWE / LLL scaling study (q = 257) -- educational, measured range only",
                  fontsize=11)
     fig.tight_layout()
     path = FIGURES / "lwe_attack_scaling.png"
@@ -176,37 +206,53 @@ def plot(cost: list[dict], noise: list[dict], samples: list[dict]) -> None:
 
 
 def main() -> None:
-    trials = 5
-    print(f"Toy LWE attack scaling (q={Q}, {trials} trials per point)\n")
+    parser = argparse.ArgumentParser(description="Toy LWE LLL attack scaling study (educational).")
+    parser.add_argument("--trials", type=int, default=30, help="Trials per point (default: 30). Use >=30 for reported study.")
+    parser.add_argument("--no-plot", action="store_true", help="Skip chart generation.")
+    args = parser.parse_args()
+
+    trials = args.trials
+    if trials < 1:
+        raise SystemExit("--trials must be >= 1")
+
+    print(f"Toy LWE attack scaling (q={Q}, {trials} trials per point)")
+    print("Note: toy parameters only; no extrapolation to real ML-KEM security.\n")
 
     print("1) cost vs dimension")
     cost = cost_sweep(trials)
     for r in cost:
         print(f"   n={r['n']:2d} dim={r['lattice_dim']:3d} "
-              f"time={r['time_ms_mean']:7.1f}ms exact={r['exact_recoveries']}/{trials}")
+              f"time={r['time_ms_mean']:7.1f}ms exact={r['exact_recoveries']}/{trials} "
+              f"rate={r['success_rate']:.3f} ci95=[{r['success_rate_ci95_low']:.3f},{r['success_rate_ci95_high']:.3f}]")
 
     print("\n2) exact recovery vs noise")
     noise = noise_sweep(trials)
     for r in noise:
         print(f"   noise={r['noise_bound']:3d} exact={r['exact_recoveries']}/{trials} "
+              f"rate={r['success_rate']:.3f} ci95=[{r['success_rate_ci95_low']:.3f},{r['success_rate_ci95_high']:.3f}] "
               f"wrong-but-consistent={r['wrong_but_consistent']}")
 
     print("\n3) exact recovery vs number of samples")
     samples = sample_sweep(trials)
     for r in samples:
-        print(f"   m={r['m']:2d} exact={r['exact_recoveries']}/{trials}")
+        print(f"   m={r['m']:2d} exact={r['exact_recoveries']}/{trials} "
+              f"rate={r['success_rate']:.3f} ci95=[{r['success_rate_ci95_low']:.3f},{r['success_rate_ci95_high']:.3f}] "
+              f"wrong-but-consistent={r['wrong_but_consistent']}")
 
     sweep("dimension", cost,
           ["n", "m", "lattice_dim", "noise_bound", "trials",
-           "exact_recoveries", "success_rate", "time_ms_mean", "time_ms_median"])
+           "exact_recoveries", "success_rate", "success_rate_ci95_low", "success_rate_ci95_high",
+           "time_ms_mean", "time_ms_median"])
     sweep("noise", noise,
           ["n", "m", "q", "noise_bound", "trials", "exact_recoveries",
-           "success_rate", "wrong_but_consistent"])
+           "success_rate", "success_rate_ci95_low", "success_rate_ci95_high", "wrong_but_consistent"])
     sweep("samples", samples,
           ["n", "m", "q", "noise_bound", "lattice_dim", "trials",
-           "exact_recoveries", "success_rate", "wrong_but_consistent"])
+           "exact_recoveries", "success_rate", "success_rate_ci95_low", "success_rate_ci95_high",
+           "wrong_but_consistent"])
 
-    plot(cost, noise, samples)
+    if not args.no_plot:
+        plot(cost, noise, samples)
 
 
 if __name__ == "__main__":
