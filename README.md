@@ -47,6 +47,15 @@ Run the end-to-end demo:
 python scripts/demo_kem.py
 ```
 
+Run the educational CLI (hex keygen/encaps/decaps):
+
+```bash
+python scripts/cli.py keygen --params ML-KEM-768
+python scripts/cli.py encaps --params ML-KEM-768 --ek <ek-hex>
+python scripts/cli.py decaps --params ML-KEM-768 --dk <dk-hex> --ct <ct-hex>
+# also works: python -m src.mlkem --help
+```
+
 ## Public API
 
 Run from the repository root (the project uses a `src/` layout):
